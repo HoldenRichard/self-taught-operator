@@ -26,6 +26,7 @@ probe/*.log
 # KEEP: provenance of the genuine Gemini 3.5 Flash solves (prize evidence — referee PASS, model line)
 !probe/gate2_3.5_capture.log
 !probe/relay_nand_3.5_capture.log
+!probe/agent_gates_2.5.log
 
 # === Local library store (regenerable embeddings cache; Atlas is the real backend) ===
 operator/skills/library_local.json

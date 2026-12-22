@@ -7,8 +7,9 @@ reference skill unless the agent skill itself re-validates). A refusal/transport
 Run: GEMINI_MODEL=gemini-3.5-flash AUTO_SAFETY=proceed python operator/relay_nand_agent.py
 """
 import sys, os
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
 from agent import BrowserAgent
 from referee import referee_check
 from nandgame_env import ZoomSnapComputer, dismiss_popup

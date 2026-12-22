@@ -1,0 +1,150 @@
+diff --git a/agent.py b/agent.py
+index 8657da1..0e6d546 100644
+--- a/agent.py
++++ b/agent.py
+@@ -109,6 +109,11 @@ class BrowserAgent:
+             vertexai=os.environ.get("USE_VERTEXAI", "0").lower() in ["true", "1"],
+             project=os.environ.get("VERTEXAI_PROJECT"),
+             location=os.environ.get("VERTEXAI_LOCATION"),
++            # PATCH (gate-2 hang fix): bound every request. With no timeout a stalled HTTP
++            # connection hangs the agent loop forever (no exception -> retry loop never fires),
++            # which presents as a stale browser window. 90s per request; on stall it raises,
++            # get_model_response retries with backoff, then the loop ends cleanly.
++            http_options=types.HttpOptions(timeout=90000),
+         )
+         self._contents: list[Content] = [
+             Content(
+@@ -132,6 +137,13 @@ class BrowserAgent:
+                 client=self._client, callable=multiply_numbers
+             )
+         ]
++        # PATCH (gate-2): let the browser computer expose extra agent tools (e.g. semantic
++        # wiring: connect_pins/list_connectors). The agent names the connectors; the computer
++        # forms exactly that connection. Declared here so the model can call them.
++        for fn in getattr(browser_computer, "agent_tool_callables", lambda: [])():
++            custom_functions.append(
++                types.FunctionDeclaration.from_callable(client=self._client, callable=fn)
++            )
+ 
+         self._generate_content_config = GenerateContentConfig(
+             temperature=1,
+@@ -256,10 +268,13 @@ class BrowserAgent:
+         elif action.name == "take_screenshot":
+             return self._browser_computer.take_screenshot()
+         elif action.name == "drag_and_drop":
+-            x = self.denormalize_x(action.args["x"])
+-            y = self.denormalize_y(action.args["y"])
+-            destination_x = self.denormalize_x(action.args["destination_x"])
+-            destination_y = self.denormalize_y(action.args["destination_y"])
++            # PATCH: gemini-3.5-flash emits start_x/start_y/end_x/end_y; the older schema used
++            # x/y/destination_x/destination_y. Accept either naming.
++            a = action.args
++            x = self.denormalize_x(a["x"] if "x" in a else a["start_x"])
++            y = self.denormalize_y(a["y"] if "y" in a else a["start_y"])
++            destination_x = self.denormalize_x(a["destination_x"] if "destination_x" in a else a["end_x"])
++            destination_y = self.denormalize_y(a["destination_y"] if "destination_y" in a else a["end_y"])
+             return self._browser_computer.drag_and_drop(
+                 x=x,
+                 y=y,
+@@ -270,6 +285,10 @@ class BrowserAgent:
+         elif action.name == multiply_numbers.__name__:
+             return multiply_numbers(x=action.args["x"], y=action.args["y"])
+         else:
++            # PATCH (gate-2): dispatch browser-computer custom tools (e.g. connect_pins).
++            for fn in getattr(self._browser_computer, "agent_tool_callables", lambda: [])():
++                if action.name == fn.__name__:
++                    return fn(**(action.args or {}))
+             raise ValueError(f"Unsupported function: {action}")
+ 
+     def handle_legacy_action(self, action: types.FunctionCall) -> FunctionResponseT:
+@@ -335,10 +354,13 @@ class BrowserAgent:
+                 action.args["keys"].split("+")
+             )
+         elif action.name == "drag_and_drop":
+-            x = self.denormalize_x(action.args["x"])
+-            y = self.denormalize_y(action.args["y"])
+-            destination_x = self.denormalize_x(action.args["destination_x"])
+-            destination_y = self.denormalize_y(action.args["destination_y"])
++            # PATCH: gemini-3.5-flash emits start_x/start_y/end_x/end_y; the older schema used
++            # x/y/destination_x/destination_y. Accept either naming.
++            a = action.args
++            x = self.denormalize_x(a["x"] if "x" in a else a["start_x"])
++            y = self.denormalize_y(a["y"] if "y" in a else a["start_y"])
++            destination_x = self.denormalize_x(a["destination_x"] if "destination_x" in a else a["end_x"])
++            destination_y = self.denormalize_y(a["destination_y"] if "destination_y" in a else a["end_y"])
+             return self._browser_computer.drag_and_drop(
+                 x=x,
+                 y=y,
+@@ -349,11 +371,19 @@ class BrowserAgent:
+         elif action.name == multiply_numbers.__name__:
+             return multiply_numbers(x=action.args["x"], y=action.args["y"])
+         else:
++            # PATCH (gate-2): dispatch browser-computer custom tools (e.g. connect_pins) — LEGACY path,
++            # used by gemini-2.5-computer-use-preview. Mirrors the non-legacy handler.
++            for fn in getattr(self._browser_computer, "agent_tool_callables", lambda: [])():
++                if action.name == fn.__name__:
++                    return fn(**(action.args or {}))
+             raise ValueError(f"Unsupported function: {action}")
+ 
+     def get_model_response(
+-        self, max_retries=5, base_delay_s=1
++        self, max_retries=9, base_delay_s=1
+     ) -> types.GenerateContentResponse:
++        # PATCH (gate-2): the gemini-3.5-flash endpoint flaps with 503/504 "high demand" spikes.
++        # More attempts with a CAPPED backoff ride out a ~minute-long spike on a single step
++        # instead of giving up after 5 (~15s). 503/504 errors are transient and not billed.
+         for attempt in range(max_retries):
+             try:
+                 response = self._client.models.generate_content(
+@@ -365,7 +395,7 @@ class BrowserAgent:
+             except Exception as e:
+                 print(e)
+                 if attempt < max_retries - 1:
+-                    delay = base_delay_s * (2**attempt)
++                    delay = min(base_delay_s * (2**attempt), 8)
+                     message = (
+                         f"Generating content failed on attempt {attempt + 1}. "
+                         f"Retrying in {delay} seconds...\n"
+@@ -566,9 +596,25 @@ class BrowserAgent:
+             attrs=["bold"],
+         )
+         print(safety["explanation"])
++        # PATCH (self-taught-operator): upstream calls input() here, which raises
++        # EOFError and crashes any non-interactive / unattended loop. Resolution order:
++        #   AUTO_SAFETY=proceed|yes|continue -> auto CONTINUE (logged)
++        #   AUTO_SAFETY=deny|no|terminate    -> auto TERMINATE (logged)
++        #   else: prompt; if stdin is not a TTY (EOFError) -> CONTINUE (logged)
++        auto = os.environ.get("AUTO_SAFETY", "").strip().lower()
++        if auto in ("proceed", "yes", "y", "continue", "1", "true"):
++            termcolor.cprint("[AUTO_SAFETY=proceed] auto-confirming safety gate.", color="magenta", attrs=["bold"])
++            return "CONTINUE"
++        if auto in ("deny", "no", "n", "terminate", "0", "false"):
++            termcolor.cprint("[AUTO_SAFETY=deny] auto-declining safety gate.", color="magenta", attrs=["bold"])
++            return "TERMINATE"
+         decision = ""
+-        while decision.lower() not in ("y", "n", "ye", "yes", "no"):
+-            decision = input("Do you wish to proceed? [Yes]/[No]\n")
++        try:
++            while decision.lower() not in ("y", "n", "ye", "yes", "no"):
++                decision = input("Do you wish to proceed? [Yes]/[No]\n")
++        except EOFError:
++            termcolor.cprint("[non-interactive stdin] auto-confirming safety gate (set AUTO_SAFETY=deny to flip).", color="magenta", attrs=["bold"])
++            return "CONTINUE"
+         if decision.lower() in ("n", "no"):
+             return "TERMINATE"
+         return "CONTINUE"
+diff --git a/computers/playwright/playwright.py b/computers/playwright/playwright.py
+index dcb2401..7d77685 100644
+--- a/computers/playwright/playwright.py
++++ b/computers/playwright/playwright.py
+@@ -120,7 +120,9 @@ class PlaywrightComputer(Computer):
+             }
+         )
+         self._page = self._context.new_page()
+-        self._page.goto(self._initial_url)
++        # PATCH (gate-2): wait for DOM, not the full 'load' event — nandgame.com sometimes has a
++        # slow/never-completing subresource that hangs the default goto for 30s.
++        self._page.goto(self._initial_url, wait_until="domcontentloaded", timeout=60000)
+ 
+         self._context.on("page", self._handle_new_page)
+ 

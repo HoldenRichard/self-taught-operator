@@ -12,13 +12,14 @@ Voyage is touched twice total (embed the skills once, embed the 2 fixed sub-goal
 with cached query vectors over the local store, so delete/restore is instant and rate-limit-free.
 """
 import sys, os, json, math
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
 from nandgame_env import ZoomSnapComputer, dismiss_popup, clear_canvas, advance_to_next_level
 from referee import dismiss_verdict_popup
 import synth, library, compose
 
-SK = "/Users/holden/HackathonSF26/operator/skills"
+SK = os.path.join(ROOT, "operator", "skills")
 CHAIN = ["skill_RELAY_NAND.py", "skill_INV.py", "skill_AND.py", "skill_OR.py", "skill_XOR.py"]
 SPEC = {"inputs": ["Input_a", "Input_b"],
         "outputs": {"Output_l": "exclusive-or (XOR) of the two inputs",

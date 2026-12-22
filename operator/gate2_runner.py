@@ -12,14 +12,15 @@ Setup (deterministic, by us): solve RELAY_NAND to unlock + advance to the Invert
 A model refusal/transport death is logged as "couldn't complete", never a failed solve.
 """
 import sys, os, json
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
 from agent import BrowserAgent
 from referee import referee_check, dismiss_verdict_popup
 from nandgame_env import (ZoomSnapComputer, advance_to_next_level, clear_canvas,
                           dismiss_popup, terminal, output_pin)
 import synth, os as _os
-PROBE = "/Users/holden/HackathonSF26/probe"
+PROBE = os.path.join(ROOT, "probe")
 
 INV_QUERY = (
   "You are operating NandGame to build an INVERTER (NOT gate).\n\n"

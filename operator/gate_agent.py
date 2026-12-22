@@ -8,15 +8,16 @@ advances level-to-level as the agent solves each (no re-running the chain).
 Run: GEMINI_MODEL=gemini-2.5-computer-use-preview-10-2025 python operator/gate_agent.py
 """
 import sys, os, json, shutil, tempfile
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
 from agent import BrowserAgent
 from referee import referee_check, dismiss_verdict_popup
 from nandgame_env import ZoomSnapComputer, dismiss_popup, clear_canvas, advance_to_next_level
 from trajectory import save_trajectory, load_trajectory
 import synth
 
-SK = "/Users/holden/HackathonSF26/operator/skills"
+SK = os.path.join(ROOT, "operator", "skills")
 TOOLS = ("You have tools: place(component) places a logic component by type ('nand','inv','and','or') and "
          "returns its name; list_connectors() lists every connector name on the board; "
          "connect_pins(source, target) wires two connectors BY NAME. You decide which connectors to wire and "
@@ -77,7 +78,8 @@ def main():
 
         for gate in ladder:
             goal, query = GATES[gate]
-            print(f"\n=== AGENT SOLVE {gate}  (model={model}, level={page.evaluate(chr(39)+'()=>localStorage.getItem(\"NandGame:Levels\")'+chr(39))}) ===")
+            level = page.evaluate("()=>localStorage.getItem('NandGame:Levels')")
+            print(f"\n=== AGENT SOLVE {gate}  (model={model}, level={level}) ===")
             bc.start_recording(gate, gate, source="agent", goal=goal)
             agent = BrowserAgent(browser_computer=bc, query=query, model_name=model)
             try:

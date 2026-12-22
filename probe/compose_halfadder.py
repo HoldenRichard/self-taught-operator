@@ -1,13 +1,14 @@
 # COMPOSITION GATE: build a half-adder by RETRIEVING skill_XOR + skill_AND from Atlas by similarity and
 # INVOKING them on the HALFADD level's connectors. The half-adder was never banked; it is composed from two
 # independently-banked skills -> proves the library is GENERATIVE, not a lookup table.
-import sys, json
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
+import sys, os, json
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
 from nandgame_env import ZoomSnapComputer, dismiss_popup, clear_canvas, advance_to_next_level
 import synth, library, compose
 
-SK = "/Users/holden/HackathonSF26/operator/skills"
+SK = os.path.join(ROOT, "operator", "skills")
 CHAIN = ["skill_RELAY_NAND.py", "skill_INV.py", "skill_AND.py", "skill_OR.py", "skill_XOR.py"]
 # The half-adder's logical DEFINITION (the goal): sum = XOR(a,b) -> low bit l; carry = AND(a,b) -> high bit h.
 SPEC = {"inputs": ["Input_a", "Input_b"],
@@ -36,4 +37,4 @@ with ZoomSnapComputer(viewport=(2600, 1400)) as bc:   # wider canvas so the half
               f"for sub-goal {p['subgoal']!r}")
     print("\nHALF-ADDER referee:", verdict.status, "| passed:", verdict.passed)
     print("raw:", repr(verdict.raw_dialog)[:180])
-    pg.screenshot(path="/Users/holden/HackathonSF26/probe/halfadder_composed.png")
+    pg.screenshot(path=os.path.join(ROOT, "probe", "halfadder_composed.png"))

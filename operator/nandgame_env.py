@@ -10,8 +10,9 @@ ZoomSnapComputer subclasses the harness PlaywrightComputer and adds, automatical
 
 All coordinates are derived live from the DOM at the current zoom — no stale Gate-1 constants.
 """
-import sys, math, json
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
+import sys, os, math, json
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
 from computers import PlaywrightComputer
 
 ZOOM = 1.4
@@ -316,7 +317,7 @@ def dismiss_popup(pg):
     except Exception: pass
 
 def clear_canvas(pg):
-    pg.once("dialog", lambda d: d.accept())
+    # The "are you sure?" dialog is accepted by the caller's page.on("dialog") handler.
     el = pg.query_selector('button:has-text("Clear canvas")')
     if el: el.click(); pg.wait_for_timeout(450)
 

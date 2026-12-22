@@ -15,14 +15,15 @@ Two panes for the live demo:
   pane B:  python probe/demo_dryrun.py                  (this script; writes each verdict to run.log)
 """
 import sys, os, json, math, time
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
 from nandgame_env import ZoomSnapComputer, dismiss_popup, clear_canvas, advance_to_next_level
 from referee import dismiss_verdict_popup
 import synth, library, compose
 
-SK = "/Users/holden/HackathonSF26/operator/skills"
-RUNLOG = "/Users/holden/HackathonSF26/operator/run.log"
+SK = os.path.join(ROOT, "operator", "skills")
+RUNLOG = os.path.join(ROOT, "operator", "run.log")
 CHAIN = ["skill_RELAY_NAND.py", "skill_INV.py", "skill_AND.py", "skill_OR.py", "skill_XOR.py"]
 SPEC = {"inputs": ["Input_a", "Input_b"],
         "outputs": {"Output_l": "exclusive-or (XOR) of the two inputs",

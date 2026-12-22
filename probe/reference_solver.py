@@ -12,9 +12,10 @@ comes from a genuine agent solve. A judge can grep: the only hand-authored circu
 They solve through the env's SEMANTIC API (place_component + connect_pins by NAME), so the recorded
 trajectory is identical in shape to one produced by the agent driving the same tools.
 """
-import sys
-sys.path.insert(0, "/Users/holden/HackathonSF26/operator")
-sys.path.insert(0, "/Users/holden/HackathonSF26/computer-use-preview")
+import sys, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "operator"))
+sys.path.insert(0, os.path.join(ROOT, "computer-use-preview"))
 from nandgame_env import clear_canvas
 
 
