@@ -14,7 +14,8 @@ LADDER = ["RELAY_NAND", "INV", "AND", "OR", "XOR"]   # each PASS unlocks the nex
 
 
 def main():
-    with ZoomSnapComputer(viewport=(2600, 1400)) as env:
+    # The default zoom helps Gemini see the pins, but NandGame draws the wires in the wrong place when zoomed.
+    with ZoomSnapComputer(zoom=1.0, viewport=(2600, 1400)) as env:
         page = env._page
         page.on("dialog", lambda d: d.accept())
         page.wait_for_timeout(2000)

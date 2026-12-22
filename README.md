@@ -2,6 +2,10 @@
 
 An AI agent that plays [NandGame](https://nandgame.com), a browser game about building logic circuits, and turns each verified solve into a Python skill it can reuse. Delete one of those skills and it can no longer build a circuit that depends on it.
 
+![The five saved skills build circuits in NandGame, ending on the game's message that all Logic Gates levels are completed](docs/demo.gif)
+
+*The five saved skills playing the real site, sped up. Gemini isn't running in this clip. The checkmarks come from the game's own checker.*
+
 > **AI Engineer World's Fair Hackathon 2026** (June 27-28, San Francisco) · Solo: Holden Richard
 > **Theme:** Continual Learning · **Prize track:** Best Usage of Gemini 3.5
 
